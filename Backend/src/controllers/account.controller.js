@@ -3,6 +3,13 @@ const revokedTokenModel = require("../models/revokedToken.model");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcrypt");
 
+// httpOnly: page javascript can't read the token (protects against XSS stealing it)
+const cookieOptions = {
+    httpOnly: true,
+    sameSite: "lax",
+    maxAge: 24 * 60 * 60 * 1000
+};
+
 // creates a new account, hashes the password before saving, and logs the user in
 // (sets the auth cookie) right away so they don't have to sign in separately
 async function registerAccount(req, res) {
@@ -42,7 +49,7 @@ async function registerAccount(req, res) {
         { expiresIn: "1d" }
     );
 
-    res.cookie("token", token);
+    res.cookie("token", token, cookieOptions);
 
     res.status(201).json({
         message: "User Registered Successfully",
@@ -59,19 +66,18 @@ async function loginAccount(req, res) {
 
     const { email, password } = req.body;
 
-    const account = await accountModel.findOne({ email });
-
-    if (!account) {
-        res.status(400).json({
-            message: "Invalid email or password"
+    if (!email || !password) {
+        return res.status(400).json({
+            message: "Email and password are required"
         });
     }
 
-    const isPasswordValid = await bcrypt.compare(password, account.password);
+    const account = await accountModel.findOne({ email });
 
-    if (!isPasswordValid) {
-        res.status(400).json({
-            message: "Invalid password"
+    // same message for both cases so nobody can check which emails are registered
+    if (!account || !(await bcrypt.compare(password, account.password))) {
+        return res.status(400).json({
+            message: "Invalid email or password"
         });
     }
 
@@ -81,9 +87,9 @@ async function loginAccount(req, res) {
         { expiresIn: "1d" }
     );
 
-    res.cookie("token", token);
+    res.cookie("token", token, cookieOptions);
 
-    res.status(201).json({
+    res.status(200).json({
         message: "User Loggedin Successfully",
         user: {
             id: account._id,

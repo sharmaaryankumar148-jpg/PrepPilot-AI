@@ -6,6 +6,13 @@ const { generatePrepReport, generateTailoredResumePdf } = require("../services/g
 // description to Gemini, and save everything as one report document
 async function generatePrepReportController(req, res) {
 
+    if (!req.file) {
+        return res.status(400).json({ message: "Please upload your resume as a PDF." });
+    }
+    if (!req.body.jobDescription) {
+        return res.status(400).json({ message: "Job description is required." });
+    }
+
     const resumeContent = await (new pdfParse.PDFParse(Uint8Array.from(req.file.buffer))).getText();
     const { selfDescription, jobDescription } = req.body;
 
@@ -53,7 +60,7 @@ async function getAllPrepReportsController(req, res) {
     const prepReports = await prepReportModel
         .find({ user: req.user.id })
         .sort({ createdAt: -1 })
-        .select("-resume -selfDescription -jobDescription -__v -technicalQuestions -behavioralQuestions -skillGaps -preparationPlan");
+        .select("-resume -selfDescription -jobDescription -__v -technicalQuestions -behavioralQuestions -skillGap -preperationPlan");
 
     res.status(200).json({
         message: "Interview reports fetched successfully.",
@@ -65,7 +72,8 @@ async function getAllPrepReportsController(req, res) {
 async function generateTailoredResumePdfController(req, res) {
     const { interviewReportId } = req.params;
 
-    const prepReport = await prepReportModel.findById(interviewReportId);
+    // scoped to the logged-in user, otherwise anyone could download someone else's resume
+    const prepReport = await prepReportModel.findOne({ _id: interviewReportId, user: req.user.id });
 
     if (!prepReport) {
         return res.status(404).json({
