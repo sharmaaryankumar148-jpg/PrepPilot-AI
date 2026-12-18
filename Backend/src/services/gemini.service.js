@@ -3,7 +3,6 @@
 const { GoogleGenAI, Type } = require("@google/genai");
 const { z } = require("zod");
 const puppeteer = require("puppeteer")
-const { zodToJsonSchema } = require("zod-to-json-schema");
 
 const ai = new GoogleGenAI({
     apiKey: process.env.GOOGLE_GENAI_API_KEY
@@ -297,7 +296,7 @@ async function generateTailoredResumePdf({ resume, selfDescription, jobDescripti
         contents: prompt,
         config: {
             responseMimeType: "application/json",
-            responseSchema: zodToJsonSchema(resumePdfSchema),
+            responseJsonSchema: z.toJSONSchema(resumePdfSchema),
         }
     })
 

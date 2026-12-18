@@ -13,7 +13,14 @@ async function generatePrepReportController(req, res) {
         return res.status(400).json({ message: "Job description is required." });
     }
 
-    const resumeContent = await (new pdfParse.PDFParse(Uint8Array.from(req.file.buffer))).getText();
+    // pdf-parse v2 takes an options object ({ data }) and should be destroyed afterwards
+    const parser = new pdfParse.PDFParse({ data: new Uint8Array(req.file.buffer) });
+    let resumeContent;
+    try {
+        resumeContent = await parser.getText();
+    } finally {
+        await parser.destroy();
+    }
     const { selfDescription, jobDescription } = req.body;
 
     const aiGeneratedReport = await generatePrepReport({

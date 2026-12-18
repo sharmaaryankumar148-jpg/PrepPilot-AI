@@ -46,7 +46,8 @@ Frontend/
 # backend
 cd Backend
 npm install
-# add a .env with MONGO_URI, JWT_SECRET_KEY, GOOGLE_GENAI_API_KEY
+# MongoDB must be running (local install or a MongoDB Atlas URI)
+# copy .env.example to .env and fill in MONGO_URI, JWT_SECRET_KEY, GOOGLE_GENAI_API_KEY
 npm run dev
 
 # frontend
