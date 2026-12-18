@@ -150,6 +150,20 @@ const interviewReportResponseSchema = {
 
 // -------------------- Service --------------------
 
+// Gemini sometimes answers 503 (overloaded) / 429 (rate limit) - these are temporary,
+// so retry a few times with a growing delay before giving up
+async function generateWithRetry(request, attempts = 4) {
+    for (let i = 1; ; i++) {
+        try {
+            return await ai.models.generateContent(request);
+        } catch (error) {
+            const temporary = [429, 500, 503].includes(error?.status) || /UNAVAILABLE|overloaded|high demand/i.test(error?.message || "");
+            if (!temporary || i >= attempts) throw error;
+            await new Promise((resolve) => setTimeout(resolve, i * 3000));
+        }
+    }
+}
+
 async function generatePrepReport({resume,selfDescription,jobDescription}) {
 
     const prompt = `
@@ -180,7 +194,7 @@ Instructions:
     • 7 Day Preparation Plan
 `;
 
-    const response = await ai.models.generateContent({
+    const response = await generateWithRetry({
         model: "gemini-2.5-flash",
         contents: prompt,
         config: {
@@ -291,7 +305,7 @@ async function generateTailoredResumePdf({ resume, selfDescription, jobDescripti
                     The resume should not be so lengthy, it should ideally be 1-2 pages long when converted to PDF. Focus on quality rather than quantity and make sure to include all the relevant information that can increase the candidate's chances of getting an interview call for the given job description.
                     `;
 
-    const response = await ai.models.generateContent({
+    const response = await generateWithRetry({
         model: "gemini-2.5-flash",
         contents: prompt,
         config: {

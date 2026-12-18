@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState } from "react";
 import { usePrepReport } from "../hooks/usePrepReport";
 import { useNavigate } from "react-router";
 import Spinner from "../../utils/Spinner";
@@ -8,17 +8,21 @@ import { useSession } from "../../auth/hooks/useSession";
 // and paste a job description, then kicks off report generation
 export default function Dashboard() {
 
-    const { loading, generateReport, reports } = usePrepReport()
+    const { loading, generateReport, error } = usePrepReport()
     const [jobDescription, setJobDescription] = useState("")
     const [selfDescription, setSelfDescription] = useState("")
-    const resumeInputRef = useRef()
+    // keep the file in state (not just in the <input>) so it survives the loading spinner remount
+    const [resumeFile, setResumeFile] = useState(null)
     const { handleLogout } = useSession()
     const navigate = useNavigate()
 
     const handleGenerateReport = async () => {
-        const resumeFile = resumeInputRef.current.files[0]
+        if (!resumeFile) {
+            alert("Please select your resume (PDF) first.")
+            return
+        }
         const data = await generateReport({ jobDescription, selfDescription, resumeFile })
-        navigate(`/interview/${data._id}`)
+        if (data) navigate(`/interview/${data._id}`)
     }
 
     const Logout = async () => {
@@ -65,14 +69,16 @@ export default function Dashboard() {
             </div>
             <h2 className="text-xl font-bold">Upload Resume</h2>
             <p className="mt-2 text-sm text-slate-500">
-              PDF, DOCX, or Text. Max 5MB.
+              PDF only. Max 3MB.
               <br />
               Drag and drop or click to browse.
             </p>
             <label className="mt-6 inline-block bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium px-6 py-2.5 rounded-full cursor-pointer transition-colors">
-              Select File
-              <input ref ={resumeInputRef} type="file" className="hidden" accept=".pdf,.docx,.txt" />
+              {resumeFile ? "Change File" : "Select File"}
+              <input type="file" className="hidden" accept=".pdf,application/pdf"
+                onChange={(e) => setResumeFile(e.target.files[0] || null)} />
             </label>
+            {resumeFile && <p className="mt-3 text-sm font-medium text-teal-700">Selected: {resumeFile.name}</p>}
           </div>
 
           {/* About yourself */}
@@ -100,6 +106,12 @@ export default function Dashboard() {
               className="w-full resize-none text-slate-700 placeholder:text-slate-400 outline-none border-b border-slate-200 focus:border-teal-400 pb-2 text-[15px] leading-relaxed"
             />
           </div>
+
+          {error && (
+            <div className="lg:col-span-3 rounded-xl bg-red-50 border border-red-200 text-red-700 px-5 py-3 text-sm">
+              {error}
+            </div>
+          )}
 
           {/* Ready to analyze */}
           <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-100 p-8 flex items-center justify-between gap-6 flex-wrap">
